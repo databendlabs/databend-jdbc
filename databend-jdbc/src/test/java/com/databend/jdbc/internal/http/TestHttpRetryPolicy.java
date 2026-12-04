@@ -7,6 +7,7 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
@@ -299,5 +300,12 @@ public class TestHttpRetryPolicy {
 
     private static String serverUrl(HttpServer server, String path) {
         return "http://127.0.0.1:" + server.getAddress().getPort() + path;
+    }
+    @Test
+    public void testRetryDoesNotMatchTimeoutOrConnectionRefusedInArbitraryMessages() {
+        Assert.assertFalse(HttpRetryPolicy.isRetryableIOException(new IOException("failed to read timeout configuration")));
+        Assert.assertFalse(HttpRetryPolicy.isRetryableIOException(new IOException("server reported connection refused")));
+        Assert.assertTrue(HttpRetryPolicy.isRetryableIOException(new SocketTimeoutException("Read timed out")));
+        Assert.assertTrue(HttpRetryPolicy.isRetryableIOException(new ConnectException("Connection refused")));
     }
 }

@@ -10,7 +10,9 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
+import java.net.SocketTimeoutException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -184,5 +186,13 @@ public class TestDatabendClientV1 {
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(200, body.length);
         exchange.getResponseBody().write(body);
+    }
+    @Test
+    public void testRetryDoesNotMatchTimeoutOrConnectionRefusedInArbitraryMessages() {
+        RetryPolicy policy = new RetryPolicy(false, true);
+        Assert.assertFalse(policy.shouldRetry(new IOException("failed to read timeout configuration")));
+        Assert.assertFalse(policy.shouldRetry(new IOException("server reported connection refused")));
+        Assert.assertTrue(policy.shouldRetry(new SocketTimeoutException("Read timed out")));
+        Assert.assertTrue(policy.shouldRetry(new ConnectException("Connection refused")));
     }
 }
