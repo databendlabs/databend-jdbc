@@ -301,7 +301,8 @@ public class TestHttpRetryPolicy {
     private static String serverUrl(HttpServer server, String path) {
         return "http://127.0.0.1:" + server.getAddress().getPort() + path;
     }
-    @Test
+
+    @Test(groups = {"UNIT"})
     public void testRetryDoesNotMatchTimeoutOrConnectionRefusedInArbitraryMessages() {
         Assert.assertFalse(HttpRetryPolicy.isRetryableIOException(new IOException("failed to read timeout configuration")));
         Assert.assertFalse(HttpRetryPolicy.isRetryableIOException(new IOException("server reported connection refused")));

@@ -187,7 +187,8 @@ public class TestDatabendClientV1 {
         exchange.sendResponseHeaders(200, body.length);
         exchange.getResponseBody().write(body);
     }
-    @Test
+
+    @Test(groups = {"UNIT"})
     public void testRetryDoesNotMatchTimeoutOrConnectionRefusedInArbitraryMessages() {
         RetryPolicy policy = new RetryPolicy(false, true);
         Assert.assertFalse(policy.shouldRetry(new IOException("failed to read timeout configuration")));
