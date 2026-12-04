@@ -136,11 +136,14 @@ public class HttpRetryPolicy {
         Throwable cause = null;
         int attempts = 1;
         long start = System.currentTimeMillis();
+        String retryReason = null;
         for (; attempts <= MAX_ATTEMPTS; attempts++) {
             if (attempts > 1) {
                 try {
                     long interval = calculateBackoffInterval(attempts);
-                    logger.log(Level.INFO, "Execute attempt #" + attempts + ", after " + interval + "ms");
+                    logger.log(Level.INFO, "HTTP retry: method={0}, query_id={1}, attempt={2}/{3}, delay_ms={4}, reason={5}",
+                            new Object[]{request.method(), request.header("X-DATABEND-QUERY-ID"),
+                                    attempts, MAX_ATTEMPTS, interval, retryReason});
                     MILLISECONDS.sleep(interval);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -159,6 +162,7 @@ public class HttpRetryPolicy {
                         failReason = String.format("status_code = %s, body = %s", code, body);
                         break;
                     }
+                    retryReason = "HTTP " + code;
                 } else {
                     return responseHandler.handle(response);
                 }
@@ -168,6 +172,7 @@ public class HttpRetryPolicy {
                 if (!shouldRetry(e) || attempts == MAX_ATTEMPTS) {
                     break;
                 }
+                retryReason = e.getClass().getSimpleName();
             }
         }
         long elapsed = System.currentTimeMillis() - start;
