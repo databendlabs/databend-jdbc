@@ -1,5 +1,6 @@
 package com.databend.jdbc;
 
+import com.databend.jdbc.exception.DatabendSQLException;
 import com.databend.jdbc.internal.exception.DatabendQueryException;
 import com.databend.jdbc.internal.query.QueryResultPages;
 import com.databend.jdbc.internal.query.QueryResults;
@@ -88,16 +89,28 @@ public class TestPrefetchingPageSource {
             Assert.assertSame(source.nextPage(), first);
             executor.runNext();
             Assert.assertEquals(first.getValue(0, 0), 1);
-            SQLException actual = Assert.expectThrows(SQLException.class, source::nextPage);
-            Assert.assertSame(actual.getCause(), failure);
+            IllegalStateException actual = Assert.expectThrows(IllegalStateException.class, source::nextPage);
+            Assert.assertSame(actual, failure);
             first.close();
         }
         Assert.assertEquals(first.closed.get(), 1);
     }
 
-    public void testResultSetNextWrapsQueryFailureAsSQLException() throws Exception {
+    public void testResultSetNextReportsQueryFailureWithQueryId() throws Exception {
+        SQLException decodeFailure = new SQLException("decode failed", "22000", 1006);
+        DatabendSQLException actual = nextFailure(new DatabendQueryException("next page failed", decodeFailure));
+        Assert.assertEquals(actual.getMessage(), "decode failed [query_id=qid]");
+        Assert.assertEquals(actual.getSQLState(), "22000");
+        Assert.assertEquals(actual.getErrorCode(), 1006);
+
+        DatabendQueryException serverFailure = new DatabendQueryException("Query Failed: QueryError{code=1006}");
+        actual = nextFailure(serverFailure);
+        Assert.assertEquals(actual.getMessage(), "error fetching results [query_id=qid]");
+        Assert.assertSame(actual.getCause(), serverFailure);
+    }
+
+    private static DatabendSQLException nextFailure(RuntimeException failure) throws Exception {
         TestPage first = new TestPage(1);
-        DatabendQueryException failure = new DatabendQueryException("next page failed", new SQLException("decode failed"));
         Pages pages = new Pages(first) {
             @Override
             public boolean advance() {
@@ -106,13 +119,13 @@ public class TestPrefetchingPageSource {
         };
         Statement statement = (Statement) Proxy.newProxyInstance(Statement.class.getClassLoader(),
                 new Class<?>[] {Statement.class}, (proxy, method, args) -> null);
+        DatabendSQLException actual;
         try (DatabendResultSet results = DatabendResultSet.create(statement, pages, 0, new Capability(new Semver("1.2.0")))) {
             Assert.assertTrue(results.next());
-            SQLException actual = Assert.expectThrows(SQLException.class, results::next);
-            Assert.assertSame(actual.getCause(), failure);
-            Assert.assertEquals(actual.getCause().getCause().getMessage(), "decode failed");
+            actual = Assert.expectThrows(DatabendSQLException.class, results::next);
         }
         Assert.assertEquals(first.closed.get(), 1);
+        return actual;
     }
 
     public void testWorkerErrorIsNotWrappedAsSQLException() throws Exception {
@@ -220,6 +233,7 @@ public class TestPrefetchingPageSource {
                 try {
                     SQLException failure = Assert.expectThrows(SQLException.class, source::nextPage);
                     Assert.assertTrue(failure.getCause() instanceof InterruptedException);
+                    Assert.assertEquals(failure.getMessage(), "Interrupted [query_id=qid]");
                     Assert.assertTrue(Thread.currentThread().isInterrupted());
                 }
                 finally {
@@ -309,6 +323,7 @@ public class TestPrefetchingPageSource {
             executor.shutdown();
             SQLException failure = Assert.expectThrows(SQLException.class, source::nextPage);
             Assert.assertTrue(failure.getCause() instanceof RejectedExecutionException);
+            Assert.assertEquals(failure.getMessage(), "Failed to schedule result page prefetch [query_id=qid]");
             Assert.assertEquals(first.closed.get(), 1);
             Assert.assertEquals(pages.closes.get(), 1);
             Assert.assertNull(source.nextPage());

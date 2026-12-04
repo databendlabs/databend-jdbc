@@ -1,5 +1,6 @@
 package com.databend.jdbc;
 
+import com.databend.jdbc.exception.DatabendSQLException;
 import com.databend.jdbc.internal.query.QueryResultPages;
 import com.databend.jdbc.internal.query.QueryResults;
 import com.databend.jdbc.internal.query.QueryRowField;
@@ -23,6 +24,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static com.google.common.base.Throwables.throwIfUnchecked;
 import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.Executors.newCachedThreadPool;
 
@@ -191,7 +193,7 @@ public class DatabendResultSet extends AbstractDatabendResultSet {
                 if (e instanceof Error) {
                     throw (Error) e;
                 }
-                throw new SQLException("Failed to schedule result page prefetch", e);
+                throw new DatabendSQLException("Failed to schedule result page prefetch", liveness.queryID, e);
             }
             return page;
         }
@@ -231,10 +233,10 @@ public class DatabendResultSet extends AbstractDatabendResultSet {
                 if (cause instanceof SQLException) {
                     throw (SQLException) cause;
                 }
-                if (cause instanceof Error) {
-                    throw (Error) cause;
-                }
-                throw new SQLException("Failed to fetch result page", cause);
+                // Let AbstractDatabendResultSet.next() wrap unchecked failures, so the
+                // reported message keeps the query ID and any nested SQLException detail.
+                throwIfUnchecked(cause);
+                throw new DatabendSQLException("Failed to fetch result page", liveness.queryID, cause);
             }
         }
 
@@ -302,7 +304,7 @@ public class DatabendResultSet extends AbstractDatabendResultSet {
             finally {
                 Thread.currentThread().interrupt();
             }
-            throw new SQLException("Interrupted", e);
+            throw new DatabendSQLException("Interrupted", liveness.queryID, e);
         }
     }
 }
