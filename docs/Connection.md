@@ -1,7 +1,7 @@
 # JDBC Driver
 
 Databend JDBC driver access databend distributions or databend cloud
-through [REST API]{https://databend.rs/doc/integrations/api/rest}.
+through [REST API](https://docs.databend.com/developer/apis/http).
 To use jdbc documentation, you could add the following dependency from maven central
 
 ```xml
@@ -46,7 +46,7 @@ String url="jdbc:databend://databend:secret@0.0.0.0:8000/hello_databend"
 ```
 
 If you are using [Databend Cloud](https://app.databend.com/), you can get a warehouse DSN according
-to [this doc](https://databend.rs/cloud/using-databend-cloud/warehouses#connecting).
+to [this doc](https://docs.databend.com/guides/cloud/resources/warehouses#obtaining-connection-information).
 Then the above URL within warehouse DSN can be used as follows:
 
 ```java 
