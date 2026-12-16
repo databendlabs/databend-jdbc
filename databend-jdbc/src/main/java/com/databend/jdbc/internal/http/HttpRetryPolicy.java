@@ -13,8 +13,6 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.logging.Level;
@@ -51,11 +49,6 @@ public class HttpRetryPolicy {
     private static final long INITIAL_INTERVAL = 1000;
     private static final double MULTIPLIER = 4.0;
     private static final long MAX_INTERVAL = 30000;
-    private static final List<String> ERROR_KEYWORDS = Arrays.asList(
-            "unexpected end of stream",
-            "timeout",
-            "connection refused"
-    );
 
     private final boolean ignore404;
     private final boolean retry503;
@@ -94,15 +87,16 @@ public class HttpRetryPolicy {
         if (e instanceof SocketTimeoutException) {
             return true;
         }
-        if (e.getCause() instanceof ConnectException) {
+        if (e instanceof ConnectException || e.getCause() instanceof ConnectException) {
             return true;
         }
+        // OkHttp uses this prefix for truncated HTTP/1 responses.
         String msg = e.getMessage();
         if (msg == null) {
             return false;
         }
         String normalizedMessage = msg.toLowerCase(Locale.ROOT);
-        return ERROR_KEYWORDS.stream().anyMatch(normalizedMessage::contains);
+        return normalizedMessage.startsWith("unexpected end of stream");
     }
 
     public boolean shouldRetry(IOException e) {
