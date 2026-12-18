@@ -91,7 +91,7 @@ final class ArrowResultPage implements ResultPage {
     private final int[] rowOffsets;
     private final ValueKind[] valueKinds;
     private final int rowCount;
-    private final Map<String, String> settings;
+    private final boolean binaryGeoFormat;
     private final AtomicBoolean closed = new AtomicBoolean();
     // ResultSet traversal is single-reader, as in ResultCursor. The decoder supplies
     // batches from one Arrow stream, so all batches share the same schema.
@@ -102,7 +102,8 @@ final class ArrowResultPage implements ResultPage {
     ArrowResultPage(BufferAllocator allocator, List<VectorSchemaRoot> batches, Map<String, String> settings) {
         this.allocator = allocator;
         this.batches = batches;
-        this.settings = settings == null ? Collections.<String, String>emptyMap() : settings;
+        String geoFormat = settings == null ? null : settings.get("geometry_output_format");
+        this.binaryGeoFormat = "WKB".equalsIgnoreCase(geoFormat) || "EWKB".equalsIgnoreCase(geoFormat);
         this.rowOffsets = new int[batches.size()];
         int offset = 0;
         for (int i = 0; i < batches.size(); i++) {
@@ -142,7 +143,7 @@ final class ArrowResultPage implements ResultPage {
                 return new String(decodeBinary(vector, rowInBatch), StandardCharsets.UTF_8);
             case GEOMETRY_EXTENSION:
                 byte[] bytes = decodeBinary(vector, rowInBatch);
-                return "wkb".equalsIgnoreCase(settings.get("geometry_output_format"))
+                return binaryGeoFormat
                         ? bytes
                         : new String(bytes, StandardCharsets.UTF_8);
             case INTERVAL_EXTENSION:
