@@ -164,20 +164,29 @@ public class TestArrowValueDecoding {
     @Test(groups = "UNIT_ARROW")
     public void testBinaryExtensionsAndOutputSettings() throws Exception {
         for (String extension : Arrays.asList("Variant", "Bitmap", "Geometry", "Geography")) {
-            for (String format : Arrays.asList("wkt", "WKB")) {
+            for (String format : Arrays.asList(null, "GeoJSON", "wkt", "EWKT", "WKB", "EWKB", "ewkb")) {
                 try (RootAllocator root = new RootAllocator()) {
                     BufferAllocator allocator = root.newChildAllocator("extension", 0, Long.MAX_VALUE);
                     Field field = extensionField(new ArrowType.Binary(), extension);
                     VectorSchemaRoot batch = VectorSchemaRoot.create(new Schema(Collections.singletonList(field)), allocator);
                     batch.allocateNew();
-                    byte[] bytes = "extension-value".getBytes(StandardCharsets.UTF_8);
+                    boolean geo = extension.equals("Geometry") || extension.equals("Geography");
+                    boolean binary = geo && ("WKB".equals(format) || "EWKB".equalsIgnoreCase(format));
+                    // POINT(1 2), with SRID 4326 for EWKB. Neither payload is valid UTF-8.
+                    byte[] bytes = binary ? org.locationtech.jts.io.WKBReader.hexToBytes(format.equals("WKB")
+                            ? "0101000000000000000000F03F0000000000000040"
+                            : "0101000020E6100000000000000000F03F0000000000000040")
+                            : "extension-value".getBytes(StandardCharsets.UTF_8);
                     ((VarBinaryVector) batch.getVector(0)).setSafe(0, bytes);
                     batch.getVector(0).setNull(1);
                     batch.setRowCount(2);
                     try (ArrowResultPage page = new ArrowResultPage(allocator, Collections.singletonList(batch),
-                            Collections.singletonMap("geometry_output_format", format))) {
-                        boolean binary = (extension.equals("Geometry") || extension.equals("Geography")) && format.equals("WKB");
-                        Assert.assertEquals(page.getValue(0, 0), binary ? bytes : "extension-value");
+                            format == null ? Collections.emptyMap() : Collections.singletonMap("geometry_output_format", format))) {
+                        if (binary) {
+                            Assert.assertEquals((byte[]) page.getValue(0, 0), bytes, extension + " " + format);
+                        } else {
+                            Assert.assertEquals(page.getValue(0, 0), "extension-value");
+                        }
                         Assert.assertNull(page.getValue(1, 0));
                     }
                     Assert.assertEquals(root.getAllocatedMemory(), 0L);
