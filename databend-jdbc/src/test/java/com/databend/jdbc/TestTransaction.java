@@ -114,8 +114,9 @@ public class TestTransaction {
             // Bug: Transaction timeout: last_query_id 9b619dc70fd64d6b8de7490aaf486f5c not found on this server
             if (!Compatibility.skipBugLowerThenOrEqualTo("1.2.790", "0.3.9")) {
                 // e.g. Unresolvable conflict detected for table 2249
-                System.out.println(exception);
-                Assert.assertTrue(exception.getMessage().toLowerCase().contains("conflict"), exception.getMessage());
+                if (exception.getMessage() == null || !exception.getMessage().toLowerCase(java.util.Locale.ROOT).contains("conflict")) {
+                    Assert.fail("Expected c1 COMMIT to report a conflict after c2 committed test_txn.table3", exception);
+                }
             }
 
             statement2.execute("select j from test_txn.table3 where i = 1");
