@@ -107,7 +107,8 @@ public class DatabendDatabaseMetaData implements DatabaseMetaData {
         StringBuilder name = new StringBuilder(pattern.length());
         for (int i = 0; i < pattern.length(); i++) {
             char c = pattern.charAt(i);
-            if (c == '%' || c == '_') {
+            // Preserve exact lookups for raw names like user_info unless an unescaped % requests LIKE.
+            if (c == '%') {
                 StringBuilder filter = new StringBuilder(columnName).append(" LIKE ");
                 quoteStringLiteral(filter, pattern);
                 return filter.toString();

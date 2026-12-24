@@ -81,7 +81,7 @@ public class TestPreparedStatementLiterals {
     public void testMetadataPatternEscapes() {
         Assert.assertEquals(DatabendDatabaseMetaData.stringColumnLike("n", "folder\\\\name"), "n = 'folder\\\\name'");
         Assert.assertEquals(DatabendDatabaseMetaData.stringColumnLike("n", "a\\_b\\%"), "n = 'a_b%'");
-        Assert.assertEquals(DatabendDatabaseMetaData.stringColumnLike("n", "a_b"), "n LIKE 'a_b'");
+        Assert.assertEquals(DatabendDatabaseMetaData.stringColumnLike("n", "a_b"), "n = 'a_b'");
         Assert.assertEquals(DatabendDatabaseMetaData.stringColumnLike("n", "a\\_%"), "n LIKE 'a\\\\_%'");
     }
 

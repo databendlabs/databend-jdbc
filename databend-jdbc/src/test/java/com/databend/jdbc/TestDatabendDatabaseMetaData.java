@@ -406,7 +406,12 @@ public class TestDatabendDatabaseMetaData {
                         assertFalse(rows.next(), pattern);
                     }
                 }
-                assertTableNames(metadata, prefix + "_name", names);
+                assertTableNames(metadata, prefix + "_name", names[1]);
+                try (ResultSet rows = metadata.getColumns(null, null, names[1], null)) {
+                    assertTrue(rows.next());
+                    assertEquals(rows.getString(3), names[1]);
+                    assertFalse(rows.next());
+                }
                 assertTableNames(metadata, prefix + "%", names);
                 assertTableNames(metadata, prefix + escape + "_%", names[1]);
             } finally {
