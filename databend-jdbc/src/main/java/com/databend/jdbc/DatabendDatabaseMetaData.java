@@ -103,15 +103,25 @@ public class DatabendDatabaseMetaData implements DatabaseMetaData {
             return null;
         }
 
-        // Checks if the string does not contain the %
-        if (Pattern.matches("^[^%]*$", pattern)) {
-            return stringColumnEquals(columnName, pattern);
+        // Equality needs the literal name; LIKE interprets JDBC escapes itself.
+        StringBuilder name = new StringBuilder(pattern.length());
+        for (int i = 0; i < pattern.length(); i++) {
+            char c = pattern.charAt(i);
+            if (c == '%' || c == '_') {
+                StringBuilder filter = new StringBuilder(columnName).append(" LIKE ");
+                quoteStringLiteral(filter, pattern);
+                return filter.toString();
+            }
+            if (c == '\\' && i + 1 < pattern.length()) {
+                char next = pattern.charAt(i + 1);
+                if (next == '\\' || next == '%' || next == '_') {
+                    c = next;
+                    i++;
+                }
+            }
+            name.append(c);
         }
-        StringBuilder filter = new StringBuilder();
-        filter.append(columnName).append(" LIKE ");
-        quoteStringLiteral(filter, pattern);
-
-        return filter.toString();
+        return stringColumnEquals(columnName, name.toString());
     }
 
     private static void quoteStringLiteral(StringBuilder out, String value) {
@@ -1104,11 +1114,7 @@ public class DatabendDatabaseMetaData implements DatabaseMetaData {
         List<String> filters = new ArrayList<>();
         emptyStringEqualsFilter(filters, "table_catalog", catalog);
         emptyStringLikeFilter(filters, "table_schema", schemaPattern);
-        if (tableNamePattern != null) {
-            optionalStringLikeFilter(filters, "table_name", tableNamePattern.replace("\\", ""));
-        } else {
-            optionalStringLikeFilter(filters, "table_name", null);
-        }
+        optionalStringLikeFilter(filters, "table_name", tableNamePattern);
         optionalStringLikeFilter(filters, "column_name", columnNamePattern);
         buildFilters(sql, filters);
         sql.append("\nORDER BY table_catalog, table_schema, table_name, ordinal_position");
@@ -1473,7 +1479,7 @@ public class DatabendDatabaseMetaData implements DatabaseMetaData {
                 "FROM information_schema.schemata ");
         List<String> filters = new ArrayList<>();
         emptyStringEqualsFilter(filters, "catalog_name", catalog);
-        emptyStringEqualsFilter(filters, "schema_name", schemaPattern);
+        emptyStringLikeFilter(filters, "schema_name", schemaPattern);
         buildFilters(sql, filters);
         sql.append("\n ORDER BY catalog_name, schema_name");
         return select(sql.toString());

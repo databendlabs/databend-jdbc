@@ -9,8 +9,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -379,6 +383,48 @@ public class TestDatabendDatabaseMetaData {
                 assertEquals(metadata.getColumnType(6), Types.VARCHAR);
             }
         }
+    }
+
+    @Test(groups = {"IT"}, timeOut = 60000)
+    public void testMetadataSearchPatterns() throws SQLException {
+        String prefix = "jdbcmeta" + UUID.randomUUID().toString().replace("-", "");
+        String[] names = {prefix + "\\name", prefix + "_name", prefix + "%name"};
+        try (Connection connection = Utils.createConnection(); Statement stmt = connection.createStatement()) {
+            DatabaseMetaData metadata = connection.getMetaData();
+            String escape = metadata.getSearchStringEscape();
+            try {
+                for (String name : names) {
+                    stmt.execute("CREATE TABLE `" + name + "` (id INT)");
+                }
+                for (String name : names) {
+                    String pattern = prefix + escape + name.substring(prefix.length());
+                    assertTableNames(metadata, pattern, name);
+                    try (ResultSet rows = metadata.getColumns(null, null, pattern, "id")) {
+                        assertTrue(rows.next(), pattern);
+                        assertEquals(rows.getString(3), name);
+                        assertEquals(rows.getString(4), "id");
+                        assertFalse(rows.next(), pattern);
+                    }
+                }
+                assertTableNames(metadata, prefix + "_name", names);
+                assertTableNames(metadata, prefix + "%", names);
+                assertTableNames(metadata, prefix + escape + "_%", names[1]);
+            } finally {
+                for (String name : names) {
+                    stmt.execute("DROP TABLE IF EXISTS `" + name + "`");
+                }
+            }
+        }
+    }
+
+    private static void assertTableNames(DatabaseMetaData metadata, String pattern, String... expected) throws SQLException {
+        Set<String> actual = new HashSet<>();
+        try (ResultSet rows = metadata.getTables(null, null, pattern, null)) {
+            while (rows.next()) {
+                actual.add(rows.getString(3));
+            }
+        }
+        assertEquals(actual, new HashSet<>(Arrays.asList(expected)), pattern);
     }
 
     @Test
