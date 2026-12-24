@@ -119,8 +119,8 @@ public class DatabendDatabaseMetaData implements DatabaseMetaData {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             out.append(c);
-            if (c == '\'') {
-                out.append('\'');
+            if (c == '\'' || c == '\\') {
+                out.append(c);
             }
         }
         out.append('\'');

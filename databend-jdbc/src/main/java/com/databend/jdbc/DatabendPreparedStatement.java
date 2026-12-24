@@ -278,7 +278,9 @@ public class DatabendPreparedStatement extends DatabendStatement implements Prep
     }
 
     private void setValueString(int index, String value) {
-        batchInsertContext.setPlaceHolderValue(index, String.format("'%s'", value), value);
+        // Escape only the SQL literal; batch CSV needs the original value.
+        String escaped = value.replace("\\", "\\\\").replace("'", "\\'");
+        setValue(index, "'" + escaped + "'", value);
     }
 
     private void setValueNull(int index) {
@@ -360,17 +362,11 @@ public class DatabendPreparedStatement extends DatabendStatement implements Prep
     public void setString(int i, String s)
             throws SQLException {
         checkOpen();
-        String quoted = s;
         if (s == null) {
             setValueNull(i);
-            return;
+        } else {
+            setValueString(i, s);
         }
-        if (s.contains("'")) {
-            quoted = s.replace("'", "\\'");
-        }
-        quoted = String.format("'%s'", quoted);
-
-        setValue(i, quoted, s);
     }
 
     @Override

@@ -17,7 +17,7 @@ import java.sql.Types;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class TestPreparedStatementBytes {
+public class TestPreparedStatementLiterals {
     private static final byte[] BINARY_VALUE = new byte[]{0x00, (byte) 0xff, 0x27, 0x61, 0x5c};
 
     @Test(groups = {"UNIT"})
@@ -51,7 +51,37 @@ public class TestPreparedStatementBytes {
         Assert.assertEquals(objectSql, "select from_hex('00ff27615c')");
     }
 
+    @Test(groups = {"UNIT"})
+    public void testStringLiteralsPreserveBackslashes() throws Exception {
+        String sql = captureSql("select ?, ?, ?", null, statement -> {
+            statement.setString(1, "C:\\temp\\");
+            statement.setObject(2, "a\\'b");
+            statement.setString(3, "O'Brien");
+        });
+        Assert.assertEquals(sql, "select 'C:\\\\temp\\\\', 'a\\\\\\'b', 'O\\'Brien'");
+    }
+
+    @Test(groups = {"UNIT"})
+    public void testNegativeOperandsStaySeparate() throws Exception {
+        String sql = captureSql("select 10-?, 5-?, ?", null, statement -> {
+            statement.setInt(1, -1);
+            statement.setBigDecimal(2, new java.math.BigDecimal("-2.5"));
+            statement.setLong(3, -3);
+        });
+        Assert.assertEquals(sql, "select 10- -1, 5- -2.5, -3");
+    }
+
+    @Test(groups = {"UNIT"})
+    public void testMetadataStringLiterals() {
+        Assert.assertEquals(DatabendDatabaseMetaData.stringColumnLike("name", "a\\'b"), "name = 'a\\\\''b'");
+        Assert.assertEquals(DatabendDatabaseMetaData.stringColumnLike("name", "%dir\\"), "name LIKE '%dir\\\\'");
+    }
+
     private static String captureSql(String binaryFormat, StatementBinder binder) throws Exception {
+        return captureSql("select ?", binaryFormat, binder);
+    }
+
+    private static String captureSql(String sql, String binaryFormat, StatementBinder binder) throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
         server.createContext("/v1/session/login", exchange -> sendJson(exchange,
@@ -73,7 +103,7 @@ public class TestPreparedStatementBytes {
                     "jdbc:databend://root@127.0.0.1:" + server.getAddress().getPort() + "/default",
                     properties);
             try (DatabendConnection connection = new DatabendConnection(uri, new OkHttpClient());
-                 PreparedStatement statement = connection.prepareStatement("select ?")) {
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
                 binder.bind(statement);
                 statement.execute();
             }

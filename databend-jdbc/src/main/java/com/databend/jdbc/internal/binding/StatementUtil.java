@@ -228,6 +228,10 @@ public final class StatementUtil {
                 if (currentPos >= subQuery.getSql().length() + offset) {
                     throw new IllegalArgumentException("The position of the parameter marker provided is invalid");
                 }
+                // Keep subtraction and a negative literal from forming a line comment.
+                if (currentPos > 0 && subQueryWithParams.charAt(currentPos - 1) == '-' && value.startsWith("-")) {
+                    value = " " + value;
+                }
                 subQueryWithParams = subQueryWithParams.substring(0, currentPos) + value
                         + subQueryWithParams.substring(currentPos + 1);
                 offset += value.length() - 1;
